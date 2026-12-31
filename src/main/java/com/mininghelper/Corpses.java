@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.phys.AABB;
@@ -66,6 +67,8 @@ final class Corpses {
     private static boolean titleShown;
     private static int waited;
     private static final List<Entity> littlefoots = new ArrayList<>();
+    private static final Set<Integer> alerted = new HashSet<>();
+    private static int shaftTitleAt = -1000;
 
     // The sidebar shows a short code for the shaft, such as JASP1 or FAIRC.
     private static final Pattern SHAFT = Pattern.compile(
@@ -99,6 +102,8 @@ final class Corpses {
             titleShown = false;
             waited = 0;
             littlefoots.clear();
+            alerted.clear();
+            shaftTitleAt = -1000;
         }
         if (mc.level == null || mc.player == null || ++ticks % 10 != 0) return;
 
@@ -155,6 +160,7 @@ final class Corpses {
         });
 
         titleShown = true;
+        shaftTitleAt = ticks;
         mc.gui.hud.setTimes(10, 80, 20);
         mc.gui.hud.setSubtitle(counts.isEmpty() ? Component.literal("No corpses found") : corpses);
         mc.gui.hud.setTitle(Component.literal(shaft == null ? "Mineshaft" : shaft + " Mineshaft")
@@ -191,22 +197,44 @@ final class Corpses {
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity.getCustomName() == null) continue;
             String name = ChatFormatting.stripFormatting(entity.getCustomName().getString());
-            if (name.contains("Littlefoot") && !name.contains("Den")) littlefoots.add(entity);
+            if (!name.contains("Littlefoot") || name.contains("Den")) continue;
+            Entity mob = mobFor(mc, entity);
+            if (!littlefoots.contains(mob)) littlefoots.add(mob);
+        }
+
+        // Let the mineshaft title finish first, so the two don't overwrite each other.
+        if (ticks - shaftTitleAt < 110) return;
+        boolean isNew = false;
+        for (Entity mob : littlefoots) isNew |= alerted.add(mob.getId());
+        if (isNew) {
+            mc.gui.hud.setTimes(5, 50, 10);
+            mc.gui.hud.setSubtitle(Component.empty());
+            mc.gui.hud.setTitle(Component.literal("Littlefoot").withColor(0xFF55FF));
         }
     }
 
-    private static void drawLittlefoot(Minecraft mc) {
+    /** The name tag is a separate armor stand, so look for the mob standing under it. */
+    private static Entity mobFor(Minecraft mc, Entity tag) {
+        if (!(tag instanceof ArmorStand)) return tag;
+        AABB under = new AABB(tag.getX() - 1, tag.getY() - 4, tag.getZ() - 1,
+                tag.getX() + 1, tag.getY() + 0.5, tag.getZ() + 1);
+        return mc.level.getEntities(tag, under).stream()
+                .filter(e -> e instanceof LivingEntity && !(e instanceof ArmorStand) && e != mc.player)
+                .min(Comparator.comparingDouble(e -> e.distanceToSqr(tag)))
+                .orElse(tag);
+    }
+
+    private static void drawLittlefoot() {
         int color = 0xFFFF55FF;
-        for (Entity entity : littlefoots) {
-            if (entity.isRemoved()) continue;
-            Vec3 at = entity.position();
-            // A name tag is an armor stand floating above the mob, so draw the box below it.
-            AABB box = entity instanceof ArmorStand
-                    ? new AABB(at.x - 0.6, at.y - 2.2, at.z - 0.6, at.x + 0.6, at.y, at.z + 0.6)
-                    : entity.getBoundingBox();
+        for (Entity mob : littlefoots) {
+            if (mob.isRemoved()) continue;
+            Vec3 at = mob.position();
+            // If only the name tag was found, assume a player-sized mob below it.
+            AABB box = mob instanceof ArmorStand
+                    ? new AABB(at.x - 0.3, at.y - 1.8, at.z - 0.3, at.x + 0.3, at.y, at.z + 0.3)
+                    : mob.getBoundingBox();
             Gizmos.cuboid(box, GizmoStyle.stroke(color)).setAlwaysOnTop();
-            long metres = Math.round(mc.player.position().distanceTo(at));
-            Gizmos.billboardText("Littlefoot " + metres + "m", new Vec3(at.x, box.maxY + 0.8, at.z),
+            Gizmos.billboardText("Littlefoot", new Vec3(at.x, box.maxY + 0.6, at.z),
                     TextGizmo.Style.forColorAndCentered(color)).setAlwaysOnTop();
         }
     }
@@ -233,7 +261,7 @@ final class Corpses {
     private static void draw() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level != level || mc.gui.hud.isHidden()) return;
-        drawLittlefoot(mc);
+        drawLittlefoot();
         found.forEach((pos, type) -> {
             AABB box = new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 2, pos.getZ() + 1);
             Gizmos.cuboid(box, GizmoStyle.stroke(type.color)).setAlwaysOnTop();
