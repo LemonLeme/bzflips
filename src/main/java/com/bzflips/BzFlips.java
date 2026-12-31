@@ -11,6 +11,8 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -27,6 +29,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public class BzFlips implements ClientModInitializer {
+    private static final Logger LOG = LoggerFactory.getLogger("bzflips");
     private static final String API = "https://api.hypixel.net/v2/";
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -71,7 +74,16 @@ public class BzFlips implements ClientModInitializer {
             toggle = Button.builder(Component.empty(), btn -> {
                 visible = !visible;
                 snapshot = List.of();
-                if (visible) pool.execute(BzFlips.this::refresh);
+                if (visible) {
+                    status = "Loading...";
+                    say("Loading bazaar prices...");
+                    pool.execute(() -> {
+                        refresh();
+                        say(status.isEmpty() ? "Loaded " + flips.size() + " flips" : status);
+                    });
+                } else {
+                    say("Flip list hidden");
+                }
                 update();
             }).bounds(4, 4, w - 42, 16).build();
             reload = Button.builder(Component.literal("Refresh"), btn -> {
@@ -124,6 +136,14 @@ public class BzFlips implements ClientModInitializer {
         }
     }
 
+    private static void say(String text) {
+        LOG.info(text);
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> {
+            if (mc.player != null) mc.player.sendSystemMessage(Component.literal("[BZ Flips] " + text));
+        });
+    }
+
     private void refresh() {
         if (!visible) return; // don't hit the API while the list is hidden
         try {
@@ -131,8 +151,9 @@ public class BzFlips implements ClientModInitializer {
             flips = Flips.find(get("skyblock/bazaar"), names, config);
             updatedAt = System.currentTimeMillis();
             status = flips.isEmpty() ? "No flips match your filters" : "";
-        } catch (Exception e) {
-            status = "Update failed: " + e.getMessage();
+        } catch (Throwable e) {
+            LOG.error("Bazaar update failed", e);
+            status = "Update failed: " + e;
         }
     }
 
