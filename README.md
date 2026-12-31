@@ -33,7 +33,8 @@ Only corpses the game has loaded can be found, so far ones appear as you get clo
 Official Hypixel does not allow ESP: set `corpseEsp` to false before playing there.
 
 ## Settings
-`config/bzflips.json`: tax, max price per item, minimum volume, max margin, rows, corpseEsp.
+`config/bzflips.json`: tax, max price per item, minimum volume, max margin, rows, corpseEsp,
+budget, marketSharePercent.
 
-Ranking is profit per item times hourly volume. It is a ceiling for comparing items,
-not what you will earn, since other flippers share that volume.
+Flips are ranked by estimated coins per hour: profit per item times the items you can
+realistically move, limited by trade volume, your budget and one order. It is an estimate.

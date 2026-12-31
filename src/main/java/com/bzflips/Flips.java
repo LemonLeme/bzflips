@@ -13,7 +13,8 @@ import java.util.Map;
 /** Flip maths. No Minecraft code here, so it can be tested on its own. */
 public final class Flips {
     public record Flip(String id, String name, double buyAt, double sellAt,
-                       double profit, double marginPct, double coinsPerHour) {}
+                       double profit, double marginPct, double coinsPerHour,
+                       double boughtPerHour, double soldPerHour, double units) {}
 
     public static Map<String, String> parseNames(String json) {
         Map<String, String> names = new HashMap<>();
@@ -41,14 +42,23 @@ public final class Flips {
             double margin = profit / buyAt * 100;
 
             JsonObject q = p.getAsJsonObject("quick_status");
-            double weekly = Math.min(q.get("buyMovingWeek").getAsDouble(), q.get("sellMovingWeek").getAsDouble());
+            // sellMovingWeek = instant sells, which fill your buy order.
+            // buyMovingWeek = instant buys, which fill your sell offer.
+            double boughtPerHour = q.get("sellMovingWeek").getAsDouble() / 168;
+            double soldPerHour = q.get("buyMovingWeek").getAsDouble() / 168;
+            double weekly = Math.min(boughtPerHour, soldPerHour) * 168;
+            // Units you can realistically flip in an hour: your share of the trade,
+            // capped by your money and the size of one order.
+            double units = Math.floor(Math.min(weekly / 168 * c.marketSharePercent / 100,
+                    Math.min(c.budget / buyAt, 71_680)));
 
             if (profit <= 0 || weekly < c.minWeeklyVolume || buyAt > c.maxBuyPrice
-                    || margin > c.maxMarginPercent) continue;
+                    || margin > c.maxMarginPercent || units < 1) continue;
 
             String id = entry.getKey();
             out.add(new Flip(id, names.getOrDefault(id, prettyName(id)), buyAt, sellAt,
-                    profit, margin, profit * weekly / 168));
+                    profit, margin, profit * units,
+                    boughtPerHour, soldPerHour, units));
         }
         out.sort(Comparator.comparingDouble(Flip::coinsPerHour).reversed());
         return List.copyOf(out.subList(0, Math.min(Math.max(c.rows, 1), out.size())));
@@ -56,6 +66,9 @@ public final class Flips {
 
     /** For bazaar products missing from the item list (enchants, essences, shards). */
     static String prettyName(String id) {
+        // In game, most ultimate enchants drop the word "Ultimate" and a few are renamed.
+        id = id.replace("ULTIMATE_REITERATE", "DUPLEX").replace("TURBO_CACTUS", "TURBO-CACTI");
+        if (!id.contains("ULTIMATE_WISE") && !id.contains("ULTIMATE_JERRY")) id = id.replace("ULTIMATE_", "");
         String[] parts = id.split("_");
         String prefix = parts[0];
         boolean moved = parts.length > 1 && (prefix.equals("ENCHANTMENT") || prefix.equals("ESSENCE") || prefix.equals("SHARD"));

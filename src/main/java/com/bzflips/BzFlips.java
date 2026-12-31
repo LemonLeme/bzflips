@@ -87,8 +87,15 @@ public class BzFlips implements ClientModInitializer {
                 update();
             }).bounds(4, 4, w - 42, 16).build();
             reload = Button.builder(Component.literal("Refresh"), btn -> {
-                snapshot = flips;
-                update();
+                say("Refreshing...");
+                pool.execute(() -> {
+                    BzFlips.this.refresh();
+                    mc.execute(() -> {
+                        snapshot = flips;
+                        update();
+                    });
+                    say(status.isEmpty() ? "List refreshed" : status);
+                });
             }).bounds(4 + w - 42, 4, 42, 16).build();
             widgets.add(toggle);
             widgets.add(reload);
@@ -98,6 +105,7 @@ public class BzFlips implements ClientModInitializer {
                 int y = 22 + i * 17;
                 rows[i][0] = Button.builder(Component.empty(), btn -> {
                     // One click sends one command. You place the order yourself.
+                    say("Opening /bz " + shown[row].name());
                     if (mc.player != null) mc.player.connection.sendCommand("bz " + shown[row].name());
                 }).bounds(4, y, w - 36, 16).build();
                 rows[i][1] = Button.builder(Component.literal("B"), btn -> copy(mc, shown[row], true))
@@ -125,10 +133,13 @@ public class BzFlips implements ClientModInitializer {
                 Flips.Flip f = snapshot.get(i);
                 if (f.equals(shown[i])) continue;
                 shown[i] = f;
-                rows[i][0].setMessage(Component.literal(f.name() + " +" + shorten(f.profit())));
+                rows[i][0].setMessage(Component.literal(shorten(f.coinsPerHour()) + "/h " + f.name()));
                 rows[i][0].setTooltip(Tooltip.create(Component.literal(f.name()
                         + "\nBuy order: " + shorten(f.buyAt()) + "\nSell offer: " + shorten(f.sellAt())
                         + String.format(Locale.ROOT, "\nProfit: %s (%.1f%%)", shorten(f.profit()), f.marginPct())
+                        + "\nBought from players per hour: " + shorten(f.boughtPerHour())
+                        + "\nSold to players per hour: " + shorten(f.soldPerHour())
+                        + "\nEstimate: " + shorten(f.units()) + " items = " + shorten(f.coinsPerHour()) + " coins/h"
                         + "\nClick to open in Bazaar")));
                 rows[i][1].setTooltip(Tooltip.create(Component.literal("Copy buy order price")));
                 rows[i][2].setTooltip(Tooltip.create(Component.literal("Copy sell offer price")));
@@ -168,7 +179,7 @@ public class BzFlips implements ClientModInitializer {
         if (mc.player == null) return;
         String price = String.format(Locale.ROOT, "%.1f", buy ? f.buyAt() : f.sellAt());
         mc.keyboardHandler.setClipboard(price);
-        mc.player.sendOverlayMessage(Component.literal("Copied " + price + " for " + f.name()));
+        say("Copied " + price + " for " + f.name());
     }
 
     private static String shorten(double v) {
