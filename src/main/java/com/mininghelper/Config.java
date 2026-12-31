@@ -5,4 +5,5 @@ public final class Config {
     public boolean corpseEsp = true;       // set false on servers that ban ESP, such as official Hypixel
     public boolean mineshaftTitle = true;  // big title with the shaft type and corpses
     public boolean abilityTimer = true;    // pickaxe ability cooldown and ready title
+    public boolean pickobulusPreview = true; // outline and pity estimate (needs abilityTimer)
 }

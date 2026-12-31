@@ -136,6 +136,11 @@ final class Corpses {
         }
     }
 
+    static boolean inMineshaft() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.level != null && shaftType(mc) != null;
+    }
+
     private static void showTitle(Minecraft mc) {
         String shaft = shaftType(mc);
         Map<String, Integer> counts = new TreeMap<>();
