@@ -3,6 +3,7 @@
 - A title when you enter a Glacite Mineshaft, showing its type and corpses.
 - Coloured boxes, names and distances on corpses, visible through walls.
 - A chat summary of the corpses found.
+- A box through walls on Littlefoot (follows the `corpseEsp` setting).
 
 Official Hypixel does not allow ESP: set `corpseEsp` to false before playing there.
 

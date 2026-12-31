@@ -11,6 +11,7 @@ import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.gizmos.TextGizmo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -23,7 +24,9 @@ import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
@@ -34,7 +37,7 @@ final class Corpses {
     private enum Type {
         LAPIS("Lapis", "LAPIS_ARMOR_HELMET", 0xFF5555FF),
         UMBER("Umber", "ARMOR_OF_YOG_HELMET", 0xFFFFAA00),
-        TUNGSTEN("Tungsten", "MINERAL_HELMET", 0xFFCCCCCC),
+        TUNGSTEN("Tungsten", "MINERAL_HELMET", 0xFFAAAAAA),
         VANGUARD("Vanguard", "VANGUARD_HELMET", 0xFF55FFFF);
 
         final String label;
@@ -55,6 +58,7 @@ final class Corpses {
     private static Config config;
     private static boolean titleShown;
     private static int waited;
+    private static final List<Entity> littlefoots = new ArrayList<>();
 
     // The sidebar shows a short code for the shaft, such as JASP1 or FAIRC.
     private static final Pattern SHAFT = Pattern.compile(
@@ -83,6 +87,7 @@ final class Corpses {
             ticks = 0;
             titleShown = false;
             waited = 0;
+            littlefoots.clear();
         }
         if (mc.level == null || mc.player == null || ++ticks % 10 != 0) return;
 
@@ -101,6 +106,7 @@ final class Corpses {
         if (config.mineshaftTitle && !titleShown) showTitle(mc);
 
         if (!config.corpseEsp) return;
+        findLittlefoot(mc);
         // Announce once the list has stopped growing.
         if (found.size() == before && found.size() > announced) {
             announced = found.size();
@@ -129,14 +135,50 @@ final class Corpses {
 
         // Fall back to the corpses seen in the world if the server has no tab list entry.
         if (counts.isEmpty()) for (Type type : found.values()) counts.merge(type.label, 1, Integer::sum);
-        StringBuilder corpses = new StringBuilder();
-        counts.forEach((name, n) -> corpses.append(corpses.isEmpty() ? "" : ", ").append(n).append("x ").append(name));
+        MutableComponent corpses = Component.empty();
+        counts.forEach((name, n) -> {
+            if (!corpses.getSiblings().isEmpty()) corpses.append(Component.literal(", ").withColor(0xFFFFFF));
+            corpses.append(Component.literal(n + "x " + name).withColor(colorOf(name)));
+        });
 
         titleShown = true;
         mc.gui.hud.setTimes(10, 80, 20);
-        mc.gui.hud.setSubtitle(Component.literal(corpses.isEmpty() ? "No corpses found" : corpses.toString()));
+        mc.gui.hud.setSubtitle(counts.isEmpty() ? Component.literal("No corpses found") : corpses);
         mc.gui.hud.setTitle(Component.literal(shaft == null ? "Mineshaft" : shaft + " Mineshaft")
                 .withStyle(ChatFormatting.AQUA));
+    }
+
+    private static int colorOf(String label) {
+        for (Type type : Type.values()) {
+            if (type.label.equals(label)) return type.color & 0xFFFFFF;
+        }
+        return 0xFFFFFF;
+    }
+
+    /** Littlefoot is recognised by its name tag. */
+    private static void findLittlefoot(Minecraft mc) {
+        littlefoots.clear();
+        for (Entity entity : mc.level.entitiesForRendering()) {
+            if (entity.getCustomName() == null) continue;
+            String name = ChatFormatting.stripFormatting(entity.getCustomName().getString());
+            if (name.contains("Littlefoot") && !name.contains("Den")) littlefoots.add(entity);
+        }
+    }
+
+    private static void drawLittlefoot(Minecraft mc) {
+        int color = 0xFFFF55FF;
+        for (Entity entity : littlefoots) {
+            if (entity.isRemoved()) continue;
+            Vec3 at = entity.position();
+            // A name tag is an armor stand floating above the mob, so draw the box below it.
+            AABB box = entity instanceof ArmorStand
+                    ? new AABB(at.x - 0.6, at.y - 2.2, at.z - 0.6, at.x + 0.6, at.y, at.z + 0.6)
+                    : entity.getBoundingBox();
+            Gizmos.cuboid(box, GizmoStyle.stroke(color)).setAlwaysOnTop();
+            long metres = Math.round(mc.player.position().distanceTo(at));
+            Gizmos.billboardText("Littlefoot " + metres + "m", new Vec3(at.x, box.maxY + 0.8, at.z),
+                    TextGizmo.Style.forColorAndCentered(color)).setAlwaysOnTop();
+        }
     }
 
     private static String shaftType(Minecraft mc) {
@@ -161,6 +203,7 @@ final class Corpses {
     private static void draw() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level != level || mc.gui.hud.isHidden()) return;
+        drawLittlefoot(mc);
         found.forEach((pos, type) -> {
             AABB box = new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1, pos.getY() + 2, pos.getZ() + 1);
             Gizmos.cuboid(box, GizmoStyle.stroke(type.color)).setAlwaysOnTop();
