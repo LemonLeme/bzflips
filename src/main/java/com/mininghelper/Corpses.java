@@ -1,6 +1,7 @@
 package com.mininghelper;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -25,9 +26,12 @@ import net.minecraft.world.scores.ScoreHolder;
 import net.minecraft.world.scores.Scoreboard;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -52,6 +56,9 @@ final class Corpses {
     }
 
     private static final Map<BlockPos, Type> found = new LinkedHashMap<>();
+    private static final Set<BlockPos> looted = new HashSet<>();
+    // Sent by the server when you open a corpse. Anchored so player chat can't trigger it.
+    private static final Pattern LOOT = Pattern.compile("^\\s*(LAPIS|UMBER|TUNGSTEN|VANGUARD) CORPSE LOOT!");
     private static Object level;
     private static int ticks;
     private static int announced;
@@ -76,6 +83,9 @@ final class Corpses {
     static void init(Config loaded) {
         config = loaded;
         ClientTickEvents.END_CLIENT_TICK.register(Corpses::scan);
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) onMessage(ChatFormatting.stripFormatting(message.getString()));
+        });
         if (config.corpseEsp) LevelRenderEvents.BEFORE_GIZMOS.register(context -> draw());
     }
 
@@ -83,6 +93,7 @@ final class Corpses {
         if (mc.level != level) { // new world or a new shaft
             level = mc.level;
             found.clear();
+            looted.clear();
             announced = 0;
             ticks = 0;
             titleShown = false;
@@ -99,7 +110,9 @@ final class Corpses {
                     .getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
                     .copyTag().getStringOr("id", "");
             for (Type type : Type.values()) {
-                if (type.helmet.equals(id)) found.putIfAbsent(stand.blockPosition(), type);
+                if (type.helmet.equals(id) && !looted.contains(stand.blockPosition())) {
+                    found.putIfAbsent(stand.blockPosition(), type);
+                }
             }
         }
 
@@ -146,6 +159,23 @@ final class Corpses {
         mc.gui.hud.setSubtitle(counts.isEmpty() ? Component.literal("No corpses found") : corpses);
         mc.gui.hud.setTitle(Component.literal(shaft == null ? "Mineshaft" : shaft + " Mineshaft")
                 .withStyle(ChatFormatting.AQUA));
+    }
+
+    /** Removes the outline of the closest corpse of the type you just opened. */
+    private static void onMessage(String text) {
+        Minecraft mc = Minecraft.getInstance();
+        Matcher m = LOOT.matcher(text);
+        if (mc.player == null || !m.find()) return;
+        Type opened = Type.valueOf(m.group(1));
+        BlockPos here = mc.player.blockPosition();
+        found.entrySet().stream()
+                .filter(e -> e.getValue() == opened && e.getKey().distSqr(here) < 100) // within 10 blocks
+                .map(Map.Entry::getKey)
+                .min(Comparator.comparingDouble(pos -> pos.distSqr(here)))
+                .ifPresent(pos -> {
+                    found.remove(pos);
+                    looted.add(pos);
+                });
     }
 
     private static int colorOf(String label) {
