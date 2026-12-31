@@ -7,9 +7,11 @@
 
 Official Hypixel does not allow ESP: set `corpseEsp` to false before playing there.
 
+The pickaxe ability timer (top right) needs the Pickaxe Ability tab list widget turned on.
+
 ## Get the mod
 Open the Actions tab, pick the latest green build and download `mininghelper-jar`.
 Put the unzipped jar and Fabric API in your `mods` folder.
 
 ## Settings
-`config/mininghelper.json`: `corpseEsp`, `mineshaftTitle`.
+`config/mininghelper.json`: `corpseEsp`, `mineshaftTitle`, `abilityTimer`.
