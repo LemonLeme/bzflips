@@ -1,0 +1,7 @@
+package com.mininghelper;
+
+/** Saved to config/mininghelper.json. Edit it, then restart the game. */
+public final class Config {
+    public boolean corpseEsp = true;       // set false on servers that ban ESP, such as official Hypixel
+    public boolean mineshaftTitle = true;  // big title with the shaft type and corpses
+}

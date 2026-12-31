@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "id": "bzflips",
+  "id": "mininghelper",
   "version": "${version}",
-  "name": "BZ Flips",
-  "description": "Shows the best Hypixel SkyBlock bazaar flips, with buttons to open them.",
+  "name": "Mining Helper",
+  "description": "Glacite Mineshaft title and corpse highlighting.",
   "environment": "client",
-  "entrypoints": { "client": ["com.bzflips.BzFlips"] },
+  "entrypoints": { "client": ["com.mininghelper.MiningHelper"] },
   "depends": { "fabricloader": ">=0.16", "minecraft": "~26.2", "java": ">=25", "fabric-api": "*" }
 }
