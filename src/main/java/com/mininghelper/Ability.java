@@ -23,6 +23,10 @@ final class Ability {
     private static String name;
     private static String time;
     private static int ticks;
+    // The server only refreshes the tab list every few seconds, so count down here in between.
+    private static final Pattern DURATION = Pattern.compile("(?:(\\d+)m ?)?(\\d+)s");
+    private static long readyAt;
+    private static boolean shown; // the server said it's ready before the tab list caught up
     private static long lastTitle;
 
     static void init() {
@@ -30,13 +34,17 @@ final class Ability {
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (overlay) return;
             Matcher m = READY.matcher(ChatFormatting.stripFormatting(message.getString()));
-            if (m.find()) title(m.group(1));
+            if (m.find()) {
+                if (m.group(1).equals(name)) readyAt = 0;
+                if (m.group(1).equals(name)) shown = true;
+                title(m.group(1));
+            }
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("mininghelper", "ability"), (g, delta) -> {
             Minecraft mc = Minecraft.getInstance();
             if (name == null || mc.gui.hud.isHidden()) return;
-            boolean ready = time.equals("Available");
-            String text = name + ": " + (ready ? "Ready" : time);
+            boolean ready = shown || time.equals("Available");
+            String text = name + ": " + (ready ? "Ready" : remaining());
             // Sit below the potion effect icons when there are any.
             int y = mc.player != null && !mc.player.getActiveEffects().isEmpty() ? 54 : 4;
             g.text(mc.font, text, g.guiWidth() - mc.font.width(text) - 4, y, ready ? 0xFF55FF55 : 0xFFFFFF55, true);
@@ -61,8 +69,28 @@ final class Ability {
         if (newName != null && newName.equals(name) && newTime.equals("Available") && !time.equals("Available")) {
             title(newName);
         }
+        // Only resync when the server's number actually changes.
+        if (newName == null || !newName.equals(name) || !newTime.equals(time)) {
+            shown = false;
+            readyAt = 0;
+            if (newTime != null) {
+                Matcher d = DURATION.matcher(newTime);
+                if (d.matches()) {
+                    int minutes = d.group(1) == null ? 0 : Integer.parseInt(d.group(1));
+                    int seconds = minutes * 60 + Integer.parseInt(d.group(2));
+                    readyAt = System.currentTimeMillis() + seconds * 1000L;
+                }
+            }
+        }
         name = newName;
         time = newTime;
+    }
+
+    private static String remaining() {
+        if (readyAt == 0) return time; // unrecognised format: show the server's text
+        // Holds at 1s until the server confirms it's ready.
+        long seconds = Math.max(1, (readyAt - System.currentTimeMillis() + 999) / 1000);
+        return seconds + "s";
     }
 
     private static void title(String ability) {
