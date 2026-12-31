@@ -7,4 +7,5 @@ public final class Config {
     public boolean mineshaftTitle = true;  // big title with the shaft type and corpses
     public boolean abilityTimer = true;    // pickaxe ability cooldown and ready title
     public boolean pickobulusPreview = true; // outline and pity estimate (needs abilityTimer)
+    public double pickobulusRadius = 3.5;    // change if the preview count is consistently off
 }

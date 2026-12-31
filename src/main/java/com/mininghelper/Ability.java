@@ -36,6 +36,7 @@ final class Ability {
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (overlay) return;
             if (USED.matcher(ChatFormatting.stripFormatting(message.getString())).find()) {
+                Pickobulus.onThrow();
                 used = true;
                 shown = false;
             }
@@ -56,7 +57,7 @@ final class Ability {
             int y = mc.player != null && !mc.player.getActiveEffects().isEmpty() ? 54 : 4;
             int x = g.guiWidth() - mc.font.width(text) - 4;
             g.text(mc.font, text, x, y, ready ? 0xFF55FF55 : 0xFFFFFF55, true);
-            if (pickobulusReady()) {
+            if (pickobulusReady() && Pickobulus.holdingDrill()) {
                 String preview = Pickobulus.summary();
                 g.text(mc.font, preview, x - mc.font.width(preview) - 10, y, 0xFFFFFFFF, true);
             }
