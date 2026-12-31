@@ -17,4 +17,4 @@ Open the Actions tab, pick the latest green build and download `mininghelper-jar
 Put the unzipped jar and Fabric API in your `mods` folder.
 
 ## Settings
-`config/mininghelper.json`: `corpseEsp`, `mineshaftTitle`, `abilityTimer`, `pickobulusPreview`.
+`config/mininghelper.json`: `corpseEsp`, `mineshaftTitle`, `abilityTimer`, `pickobulusPreview`, `cameraDebounce`.

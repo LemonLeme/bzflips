@@ -25,6 +25,7 @@ public class MiningHelper implements ClientModInitializer {
             LoggerFactory.getLogger("mininghelper").warn("Bad config file, using defaults", e);
         }
         Corpses.init(config);
+        if (config.cameraDebounce) CameraDebounce.init();
         if (config.abilityTimer) {
             Ability.init();
             if (config.pickobulusPreview) Pickobulus.init(config);
